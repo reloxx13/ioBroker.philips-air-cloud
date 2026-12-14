@@ -121,11 +121,13 @@ Further setup instructions and technical references: [Documentation](docs/README
 
 ## Changelog
 ### **WORK IN PROGRESS**
-- Integrated upstream AC3421 support, numeric bounds and combined error messages. HTTP polls shortly after writes. Local and cloud controls now check reported values after commands.
+- (tt-tom17) Added local AC3421/13 support with a writable humidity target (40–70%), five fan speeds and model-specific filter assignments. Numeric states now include configured minimum, maximum and step values.
+- (tt-tom17) AC3221, AC3421 and AC3737 now show combined device warnings in plain text. Cloud devices retain their numeric `statusBits` state.
+- (GermanBluefox, tt-tom17, reloxx13) Local and cloud controls now warn when the device keeps reporting a different value after a command. HTTP devices poll again within two seconds.
 - (reloxx13) Added a per-device `info.unreachable` indicator for cloud devices. It mirrors the inverse of `info.connection` so existing dashboards and scripts keep working.
 - (reloxx13) Short cloud MQTT outages now log at debug level. Longer outages trigger one warning after 60 seconds and a recovery message. Failed initial reads are retried once and reported together.
 - (dependabot) Updated nine transitive dependencies, including @grpc/grpc-js, adm-zip and node-forge.
-- (reloxx13) Updated @iobroker/testing to 6.3.5 in the lockfile for integration tests with js-controller 8.
+- (reloxx13) Raised the minimum @iobroker/testing version to 6.3.5 for integration tests with js-controller 8.
 
 ### 2.5.6 (2026-11-25)
 - (reloxx13) Clarified Philips Air+ setup and capabilities in the README and credited upstream contributors.
