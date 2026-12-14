@@ -280,11 +280,17 @@ describe('main - cloud integration preserves local contracts', () => {
         assert.deepEqual(JSON.parse(JSON.stringify(h.controls)), [{ device: 'second', settings: { mode: 'sleep' } }]);
         assert.ok(h.writes.some(w => w.id === 'devices.first.status.pm25' && w.val === 2));
         assert.ok(h.writes.some(w => w.id === 'devices.second.status.pm25' && w.val === 30));
+        assert.equal(h.objects.get('devices.first.info.unreachable').common.role, 'indicator.maintenance.unreach');
+        const unreachable = device => h.writes.filter(w => w.id === 'devices.' + device + '.info.unreachable').at(-1).val;
+        assert.equal(unreachable('first'), false);
         first.emit('connected', false);
         await new Promise(resolve => setImmediate(resolve));
         assert.equal(h.writes.filter(w => w.id === 'info.connection').at(-1).val, true);
         assert.equal(h.writes.filter(w => w.id === 'devices.first.info.connection').at(-1).val, false);
+        assert.equal(unreachable('first'), true);
+        assert.equal(unreachable('second'), false);
         await new Promise(resolve => h.callbacks.unload(resolve));
+        assert.equal(unreachable('second'), true);
         assert.ok(h.transports.every(transport => transport.stopped));
         assert.equal(h.writes.filter(w => w.id === 'devices.second.info.connection').at(-1).val, false);
     });
