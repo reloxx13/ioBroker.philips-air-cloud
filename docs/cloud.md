@@ -53,7 +53,8 @@ Each device has a separate `devices.<deviceId>` object tree with its own
 `control`, `status`, `device`, `filter`, `unknownStates` and `info` channels. Unsupported
 characters in device IDs are encoded for safe, stable object IDs. Controls
 always target the corresponding device. `devices.<deviceId>.info.connection`
-shows that device's connection; the instance's `info.connection` is true while
+shows that device's connection. Its sibling `info.unreachable` is the inverse.
+The instance's `info.connection` is true while
 at least one device is connected. To detect any individual device outage,
 monitor each device’s connection state. Restart the instance to discover newly paired
 devices. Previously created objects are retained.
