@@ -44,7 +44,7 @@ token renews automatically when needed.
 Before the MQTT session's access token expires, the adapter obtains current
 credentials and reconnects the device session. This causes a brief connection
 interruption without restarting the adapter. Planned renewals are logged at
-debug level; unexpected disconnects are warnings.
+debug level. The connection indicator still changes immediately on disconnect.
 
 ## Multiple devices and local connections
 
@@ -106,9 +106,14 @@ device maintenance counters; an ioBroker configuration backup cannot undo it.
 ## Connection problems
 
 Failed device connections and failed startup device discovery are retried
-automatically with increasing delays, capped at five minutes. Warnings stop
-after the first five consecutive failures; retries continue until recovery or
-shutdown. Invalid credentials may still require signing in again. A command
+automatically with increasing delays, capped at five minutes. Each device logs short
+MQTT outages at debug level. After 60 seconds offline it warns once, then logs
+recovery at info level when the MQTT subscription succeeds. Startup discovery
+still warns on the first five failures.
+
+After connecting, the adapter retries failed initial reads once after five
+seconds and groups any remaining failures into one warning per device.
+Invalid credentials may still require signing in again. A command
 with an unknown outcome is not retried automatically.
 
 If saved credentials cannot be loaded, sign in again in the instance settings.

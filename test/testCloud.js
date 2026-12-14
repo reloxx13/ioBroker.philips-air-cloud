@@ -28,7 +28,10 @@ async function fixture(ctn = 'AC0651/10', observedPower = true) {
         clients.push(client);
         return client;
     } };
+    /** @type {{debug: string[], info: string[]}} */
+    const logs = { debug: [], info: [] };
     const adapter = {
+        log: { debug: message => logs.debug.push(message), info: message => logs.info.push(message) },
         setTimeout(callback, delay) { const id = /** @type {any} */ ({}); timers.set(id, { callback, delay }); return id; },
         clearTimeout(id) { timers.delete(id); },
     };
@@ -55,7 +58,7 @@ async function fixture(ctn = 'AC0651/10', observedPower = true) {
         client.emit('message', `${cloud.shadow}/get/accepted`, Buffer.from('{"state":{"reported":{"powerOn":false}}}'));
         statuses.length = 0;
     }
-    return { cloud, client, clients, account, timers, errors, statuses, answer, expiresAt };
+    return { cloud, client, clients, account, timers, logs, errors, statuses, answer, expiresAt };
 }
 
 describe('Cloud DA IoT transport (synthetic)', () => {
@@ -168,7 +171,8 @@ describe('Cloud DA IoT transport (synthetic)', () => {
         renewal.callback();
         await flush();
         expect(f.client.ended).to.equal(true);
-        expect(f.errors).to.deep.equal(['Cloud session renewal failed']);
+        expect(f.errors).to.deep.equal([]);
+        expect(f.logs.debug).to.include('Cloud session renewal failed');
         expect([...f.timers.values()].filter(timer => timer.delay === 1500)).to.have.length(1);
         f.cloud.destroy();
         expect(f.timers.size).to.equal(0);
@@ -362,6 +366,66 @@ describe('Cloud DA IoT transport (synthetic)', () => {
         f.cloud.destroy();
     });
 
+    it('keeps a short outage quiet and discards reads from the closed session', async () => {
+        const f = await fixture();
+        f.cloud.refresh();
+        f.client.emit('close');
+        const warning = f.cloud.outageTimer;
+        expect(f.timers.get(warning).delay).to.equal(60000);
+        const retry = f.timers.get(f.cloud.retryTimer);
+        f.timers.delete(f.cloud.retryTimer);
+        retry.callback();
+        await flush();
+        f.clients.at(-1).emit('connect');
+        expect(f.timers.has(warning)).to.equal(false);
+        expect(f.logs.debug).to.include('Cloud MQTT connection restored');
+        f.cloud.destroy();
+        await flush();
+        expect(f.errors).to.deep.equal([]);
+        expect(f.timers.size).to.equal(0);
+    });
+
+    it('retries only failed refresh reads once and groups persistent failures', async () => {
+        const f = await fixture();
+        f.cloud.refresh();
+        for (const request of f.client.sent.filter(item => item.payload.cn === 'getPort')) {
+            f.answer(request, {}, ['Config', 'Status'].includes(request.payload.data.portName) ? 1 : 0);
+        }
+        await flush();
+        expect(f.errors).to.deep.equal([]);
+        f.client.sent.length = 0;
+        const retry = f.timers.get(f.cloud.refreshTimer);
+        f.timers.delete(f.cloud.refreshTimer);
+        retry.callback();
+        expect(f.client.sent.map(item => item.payload.data.portName)).to.deep.equal(['Config', 'Status']);
+        for (const request of f.client.sent) {
+            expect(request.payload.cn).to.equal('getPort');
+            f.answer(request, {}, 1);
+        }
+        await flush();
+        expect(f.errors).to.deep.equal(['Cloud reads failed after retry: Config, Status']);
+        expect(f.cloud.refreshTimer).to.equal(null);
+        f.cloud.destroy();
+        expect(f.timers.size).to.equal(0);
+    });
+
+    it('cancels the delayed read retry when the session closes after a timeout', async () => {
+        const f = await fixture();
+        const refresh = f.cloud.refresh(['Status']);
+        const pending = [...f.cloud.pending.values()][0];
+        const timeout = f.timers.get(pending.timer);
+        f.timers.delete(pending.timer);
+        timeout.callback();
+        await refresh;
+        const retry = f.cloud.refreshTimer;
+        expect(f.timers.get(retry).delay).to.equal(5000);
+        f.client.emit('close');
+        expect(f.timers.has(retry)).to.equal(false);
+        f.cloud.destroy();
+        expect(f.timers.size).to.equal(0);
+        expect(f.errors).to.deep.equal([]);
+    });
+
     it('retries beyond five failures, caps the delay and recovers without replaying commands', async () => {
         const f = await fixture();
         f.account.getConnectionInfo = async () => { throw new Error('synthetic outage'); };
@@ -374,7 +438,12 @@ describe('Cloud DA IoT transport (synthetic)', () => {
             await flush();
         }
         expect(f.timers.get(f.cloud.retryTimer).delay).to.equal(300000);
-        expect(f.errors).to.have.length(5);
+        expect(f.errors).to.deep.equal([]);
+        const warning = f.timers.get(f.cloud.outageTimer);
+        expect(warning.delay).to.equal(60000);
+        f.timers.delete(f.cloud.outageTimer);
+        warning.callback();
+        expect(f.errors).to.have.length(1);
         f.account.getConnectionInfo = async () => ({ accessToken: 'renewed', signature: 'signature',
             userId: 'user', brokerUrl: 'wss://example.invalid/mqtt', tenant: 'da', expiresAt: f.expiresAt });
         const retry = f.timers.get(f.cloud.retryTimer);
@@ -385,6 +454,7 @@ describe('Cloud DA IoT transport (synthetic)', () => {
         next.emit('connect');
         expect(f.cloud.connected).to.equal(true);
         expect(f.cloud.attempts).to.equal(0);
+        expect(f.logs.info).to.deep.equal(['Cloud MQTT connection restored']);
         expect(next.sent.some(item => item.payload.cn === 'setPort')).to.equal(false);
         f.cloud.destroy();
         expect(f.timers.size).to.equal(0);
