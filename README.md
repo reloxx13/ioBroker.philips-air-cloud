@@ -116,7 +116,10 @@ Further setup instructions and technical references: [Documentation](docs/README
 
 ## Changelog
 ### **WORK IN PROGRESS**
+- (reloxx13) Added a per-device `info.unreachable` indicator for cloud devices. It mirrors the inverse of `info.connection` so existing dashboards and scripts keep working.
 - (reloxx13) Short cloud MQTT outages now log at debug level. Longer outages trigger one warning after 60 seconds and a recovery message. Failed initial reads are retried once and reported together.
+- (dependabot) Updated nine transitive dependencies, including @grpc/grpc-js, adm-zip and node-forge.
+- (reloxx13) Updated @iobroker/testing to 6.3.5 in the lockfile for integration tests with js-controller 8.
 
 ### 2.5.6 (2026-11-25)
 - (reloxx13) Clarified Philips Air+ setup and capabilities in the README and credited upstream contributors.
