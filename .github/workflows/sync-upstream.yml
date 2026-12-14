@@ -7,13 +7,61 @@ on:
 
 permissions:
     contents: write
+    pull-requests: write
+
+concurrency: sync-philips-upstream
 
 jobs:
     sync:
-        if: github.repository == 'reloxx13/ioBroker.philips-air-cloud'
+        if: github.repository == 'reloxx13/ioBroker.philips-air-cloud' && github.ref == 'refs/heads/master'
         runs-on: ubuntu-latest
         steps:
-            - name: Merge upstream master
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: Propose upstream history for manual review
               env:
                   GH_TOKEN: ${{ github.token }}
-              run: gh api --method POST "repos/$GITHUB_REPOSITORY/merge-upstream" --field branch=master
+                  GH_REPO: ${{ github.repository }}
+              shell: bash
+              run: |
+                  git fetch --no-tags https://github.com/iobroker-community-adapters/ioBroker.philips-air.git refs/heads/master
+                  tip=$(git rev-parse FETCH_HEAD)
+                  if git merge-base --is-ancestor "$tip" origin/master; then
+                      echo "Upstream already included."
+                      exit 0
+                  fi
+
+                  existing=$(gh pr list --base master --state open --limit 1000 --json headRefName,url,isCrossRepository \
+                      --jq '.[] | select(.isCrossRepository == false and (.headRefName | startswith("sync/upstream-"))) | .url')
+                  if [[ -n "$existing" ]]; then
+                      echo "Review existing sync first: $existing"
+                      exit 0
+                  fi
+
+                  branch="sync/upstream-$tip"
+                  previous=$(gh pr list --base master --head "$branch" --state closed --json url --jq '.[0].url // empty')
+                  if [[ -n "$previous" ]]; then
+                      echo "Already reviewed: $previous"
+                      exit 0
+                  fi
+                  body="Review upstream $tip against the cloud fork. Preserve fork metadata and use a merge commit. Approve the PR workflows after reviewing changes, including workflow files."
+                  if report=$(git merge-tree --write-tree --name-only origin/master "$tip"); then
+                      echo "Git found no textual conflicts."
+                  else
+                      code=$?
+                      [[ $code == 1 ]] || exit "$code"
+                      files=$(sed '1d; /^$/q' <<< "$report")
+                      echo "::warning::Manual conflict resolution required. See PR."
+                      body+=$'\n\nConflicting paths:\n\n'"$(sed 's/^/    /' <<< "$files")"
+                  fi
+
+                  # Reuse an untouched branch after a failed PR creation. Never overwrite human work.
+                  ref="refs/heads/$branch"
+                  if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+                      test "$(git rev-parse "refs/remotes/origin/$branch")" = "$tip"
+                  else
+                      gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$tip" --silent
+                  fi
+                  gh pr create --base master --head "$branch" --draft --title "Sync upstream ${tip:0:12}" --body "$body"
