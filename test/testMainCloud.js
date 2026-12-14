@@ -198,6 +198,12 @@ describe('main - cloud integration preserves local contracts', () => {
         assert.ok(h.writes.some(w => w.id === 'devices.synthetic-device.control.power' && w.val === false && w.ack === true));
         assert.ok(h.writes.some(w => w.id === 'devices.synthetic-device.status.pm25' && w.val === 0 && w.ack === true));
         assert.equal(h.objects.get('devices.synthetic-device.control.resetPreFilter').common.read, false);
+        h.callbacks.stateChange('philips-air-cloud.0.devices.synthetic-device.control.power', { val: true, ack: false });
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(h.timers.size, 1);
+        h.transport().emit('status', { power: true }, new Set(['power']));
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(h.timers.size, 0);
     });
 
     it('logs the specific cloud failure and session token lifetime without credentials', async () => {
