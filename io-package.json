@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "philips-air-cloud",
-    "version": "2.5.6",
+    "version": "2.6.0",
     "news": {
+      "2.6.0": {
+        "en": "Added local AC3421/13 support, combined warnings and cloud reachability per device. Improved command confirmation and MQTT recovery.",
+        "de": "Lokale Unterstützung für AC3421/13, kombinierte Warnungen und Erreichbarkeit je Cloud-Gerät ergänzt. Befehlsbestätigung und MQTT-Wiederverbindung verbessert.",
+        "ru": "Добавлены локальная поддержка AC3421/13, совмещённые предупреждения и доступность каждого облачного устройства. Улучшены подтверждение команд и переподключение MQTT.",
+        "pt": "Suporte local ao AC3421/13, alertas combinados e disponibilidade por dispositivo na nuvem. Melhorias na confirmação de comandos e na reconexão MQTT.",
+        "nl": "Lokale ondersteuning voor AC3421/13, gecombineerde waarschuwingen en bereikbaarheid per cloudapparaat. Verbeterde opdrachtbevestiging en MQTT-herverbinding.",
+        "fr": "Prise en charge locale du AC3421/13, alertes combinées et disponibilité de chaque appareil cloud. Confirmation des commandes et reconnexion MQTT améliorées.",
+        "it": "Supporto locale per AC3421/13, avvisi combinati e raggiungibilità di ogni dispositivo cloud. Migliorate la conferma dei comandi e la riconnessione MQTT.",
+        "es": "Soporte local para AC3421/13, avisos combinados y disponibilidad por dispositivo en la nube. Mejoras en la confirmación de comandos y la reconexión MQTT.",
+        "pl": "Dodano lokalną obsługę AC3421/13, łączone ostrzeżenia i dostępność każdego urządzenia w chmurze. Ulepszono potwierdzanie poleceń i ponowne łączenie MQTT.",
+        "uk": "Додано локальну підтримку AC3421/13, комбіновані попередження та доступність кожного хмарного пристрою. Покращено підтвердження команд і повторне підключення MQTT.",
+        "zh-cn": "新增 AC3421/13 本地支持、组合警告和每台云设备的在线状态。改进了命令确认和 MQTT 重连。"
+      },
       "2.5.6": {
         "en": "Clarified Philips Air+ setup and capabilities in the README and credited upstream contributors.\nUpdated the transitive development dependency fast-uri to 3.1.9.",
         "de": "Aufbau und Funktionen von Philips Air+ in der README geklärt und Upstream-Mitwirkende genannt.\nFast-URI für transitive Entwicklungsabhängigkeiten auf 3.1.9 aktualisiert.",
